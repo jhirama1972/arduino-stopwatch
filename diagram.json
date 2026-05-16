@@ -1,0 +1,26 @@
+{
+  "name": "UNO + SSD1306 (Wokwi)",
+  "description": "Arduino Uno with 128x32 I2C SSD1306 OLED for Wokwi",
+  "platform": "wokwi-arduino",
+  "board": "wokwi-arduino-uno",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 200, "left": 20 },
+    { "type": "board-ssd1306","id": "oled","top": 118.34,"left": 29.03,"attrs": { "i2cAddress": "0x3c" }},
+    { "type": "wokwi-pushbutton", "id": "button", "top": 240, "left": 360, "attrs": { "direction": "horizontal" }}
+  ],
+  "connections": [
+    [ "oled:GND", "uno:GND.2", "black", [ "v-28.8", "h38.4" ] ],
+    [ "uno:5V", "oled:VCC", "red", [ "v28.7", "h-15.4" ] ],
+    [ "oled:SCL", "uno:A5", "green", [ "v-9.6", "h38.7" ] ],
+    [ "uno:A4", "oled:SDA", "gold", [ "v28.7", "h-82.2" ] ],
+    [ "uno:2", "button:1.l", "blue", [] ],
+    [ "button:2.l", "uno:GND.2", "black", [] ]
+  ],
+  "libraries": [
+    "adafruit/Adafruit SSD1306@^2.5.7",
+    "adafruit/Adafruit GFX Library@^1.11.7"
+  ],
+  "files": {
+    "src/main.cpp": "#include <Arduino.h>\\n#include <Wire.h>\\n#include <Adafruit_GFX.h>\\n#include <Adafruit_SSD1306.h>\\n\\n#define SCREEN_WIDTH 128\\n#define SCREEN_HEIGHT 32\\n#define OLED_RESET    -1\\n\\nAdafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);\\n\\nvoid setup() {\\n  Serial.begin(115200);\\n  delay(100);\\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\\n    Serial.println(F(\\\"SSD1306 allocation failed\\\"));\\n    for (;;);\\n  }\\n  display.clearDisplay();\\n  display.setTextSize(1);\\n  display.setTextColor(SSD1306_WHITE);\\n  display.setCursor(0, 0);\\n  display.println(F(\\\"Hello, OLED!\\\"));\\n  display.display();\\n}\\n\\nvoid loop() {\\n  static int cnt = 0;\\n  display.clearDisplay();\\n  display.setCursor(0, 0);\\n  display.print(F(\\\"Count: \\\"));\\n  display.println(cnt++);\\n  display.display();\\n  delay(1000);\\n}\\n"
+  }
+}
