@@ -1,12 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <U8g2lib.h>
 
-#define SCREEN_WIDTH 128
-#define SCREEN_HEIGHT 32
-#define OLED_RESET    -1
-#define OLED_I2C_ADDRESS 0x3C
 #define BUTTON_PIN    2
 #define BUTTON_PIN_MASK _BV(PD2)
 #define BUTTON_DEBOUNCE_TICKS 3 // 30ms at 10ms timer interval
@@ -16,7 +11,7 @@
 #define CENTISECONDS_PER_SECOND 100
 #define SECONDS_PER_MINUTE 60
 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+U8G2_SSD1306_128X32_UNIVISION_F_HW_I2C u8g2(U8G2_R0, /* reset=*/ U8X8_PIN_NONE);
 
 volatile uint32_t stopwatchCentis = 0;
 volatile bool stopwatchRunning = false;
@@ -64,27 +59,35 @@ void buttonISR() {
 void drawStopwatch(uint32_t centis, bool running) {
   unsigned long startTime = micros();
 
+  static bool firstDraw = true;
+  static bool prevRunning = false;
+  bool statusChanged = (running != prevRunning) || firstDraw;
+  firstDraw = false;
+  prevRunning = running;
+
   uint32_t secondsTotal = centis / CENTISECONDS_PER_SECOND;
   uint8_t minutes = secondsTotal / SECONDS_PER_MINUTE;
   uint8_t seconds = secondsTotal % SECONDS_PER_MINUTE;
   uint8_t centiseconds = centis % CENTISECONDS_PER_SECOND;
 
-  display.clearDisplay();
-  display.setTextSize(2);
-  display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);
   char buf[TIME_BUF_SIZE];
   snprintf(buf, sizeof(buf), "%02u:%02u.%02u", minutes, seconds, centiseconds);
-  display.println(buf);
 
-  display.setTextSize(1);
-  display.setCursor(0, 24);
-  if (running) {
-    display.println(F("RUN"));
-  } else {
-    display.println(F("STOP"));
+  // 時刻エリア(tile rows 0-1, 上16px)のみ転送
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_9x15_tf);
+  u8g2.setCursor(0, 11);
+  u8g2.print(buf);
+  u8g2.updateDisplayArea(0, 0, 16, 2);
+
+  // 状態エリア(tile rows 2-3, 下16px)は変化時のみ転送
+  if (statusChanged) {
+    u8g2.clearBuffer();
+    u8g2.setFont(u8g2_font_6x10_tf);
+    u8g2.setCursor(0, 28);
+    u8g2.print(running ? F("RUN") : F("STOP"));
+    u8g2.updateDisplayArea(0, 2, 16, 2);
   }
-  display.display();
 
   unsigned long elapsed = micros() - startTime;
   Serial.print(F("drawStopwatch time: "));
@@ -98,20 +101,20 @@ void setup() {
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(BUTTON_PIN), buttonISR, FALLING);
 
-  if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS)) {
-    Serial.println(F("SSD1306 allocation failed"));
+  u8g2.setBusClock(400000);
+  if (!u8g2.begin()) {
+    Serial.println(F("U8G2 init failed"));
     for (;;);
   }
 
-  display.clearDisplay();
-  display.setTextSize(2);
-  display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);
-  display.println(F("00:00.00"));
-  display.setTextSize(1);
-  display.setCursor(0, 24);
-  display.println(F("STOP"));
-  display.display();
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_9x15_tf);
+  u8g2.setCursor(0, 11);
+  u8g2.print(F("00:00.00"));
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.setCursor(0, 28);
+  u8g2.print(F("STOP"));
+  u8g2.sendBuffer();
 
   setupTimer1();
 }
